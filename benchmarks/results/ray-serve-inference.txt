@@ -1,0 +1,50 @@
+Ray Serve inference benchmark
+Requests: 30 sequential HTTP requests
+Measurement: HTTP round-trip through Kubernetes port-forward
+Units: milliseconds
+
+Raw request times (seconds):
+1 0.097778
+2 0.013817
+3 0.033658
+4 0.009502
+5 0.008488
+6 0.012135
+7 0.011106
+8 0.007969
+9 0.007660
+10 0.008241
+11 0.008526
+12 0.007724
+13 0.010914
+14 0.010391
+15 0.008229
+16 0.007464
+17 0.007523
+18 0.036394
+19 0.011093
+20 0.007737
+21 0.008564
+22 0.010243
+23 0.008242
+24 0.013442
+25 0.007740
+26 0.008322
+27 0.009524
+28 0.007747
+29 0.007852
+30 0.007155
+
+All requests (n=30):
+Mean: 13.839 ms
+Median: 8.507 ms
+P95 (nearest rank): 36.394 ms
+Min: 7.155 ms
+Max: 97.778 ms
+
+Warm requests (2-30, n=29):
+Mean: 10.945 ms
+Median: 8.488 ms
+P95 (nearest rank): 33.658 ms
+Min: 7.155 ms
+Max: 36.394 ms

@@ -1,0 +1,4 @@
+bentoml==1.4.40
+scikit-learn==1.5.2
+joblib==1.5.3
+numpy

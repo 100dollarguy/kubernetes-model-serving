@@ -1,0 +1,67 @@
+apiVersion: ray.io/v1
+kind: RayService
+metadata:
+  name: breast-cancer-ray
+  namespace: ray-serve
+
+spec:
+  serveConfigV2: |
+    proxy_location: EveryNode
+    http_options:
+      host: 0.0.0.0
+      port: 8000
+    applications:
+      - name: breast-cancer-classifier
+        route_prefix: /
+        import_path: serve_app:deployment
+
+  rayClusterConfig:
+    rayVersion: "2.52.0"
+
+    headGroupSpec:
+      rayStartParams:
+        dashboard-host: "0.0.0.0"
+        num-cpus: "1"
+
+      template:
+        spec:
+          containers:
+            - name: ray-head
+              image: breast-cancer-ray-serve:v3
+              imagePullPolicy: IfNotPresent
+              ports:
+                - containerPort: 6379
+                  name: gcs
+                - containerPort: 8265
+                  name: dashboard
+                - containerPort: 10001
+                  name: client
+                - containerPort: 8000
+                  name: serve
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 1536Mi
+                limits:
+                  cpu: "1"
+                  memory: 2Gi
+
+    workerGroupSpecs:
+      - groupName: small-workers
+        replicas: 0
+        minReplicas: 0
+        maxReplicas: 0
+        rayStartParams: {}
+        template:
+          spec:
+            containers:
+              - name: ray-worker
+                image: breast-cancer-ray-serve:v3
+                imagePullPolicy: IfNotPresent
+                resources:
+                  requests:
+                    cpu: 250m
+                    memory: 512Mi
+                  limits:
+                    cpu: 500m
+                    memory: 768Mi

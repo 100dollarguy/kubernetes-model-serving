@@ -1,0 +1,33 @@
+BentoML inference benchmark
+Timestamp: 2026-12-01T07:55:12+05:30
+
+Request 1: 0.055679s
+Request 2: 0.013615s
+Request 3: 0.008393s
+Request 4: 0.009033s
+Request 5: 0.008160s
+Request 6: 0.008530s
+Request 7: 0.010279s
+Request 8: 0.007269s
+Request 9: 0.006106s
+Request 10: 0.006813s
+Request 11: 0.015222s
+Request 12: 0.006920s
+Request 13: 0.006996s
+Request 14: 0.007104s
+Request 15: 0.006294s
+Request 16: 0.007753s
+Request 17: 0.005596s
+Request 18: 0.005816s
+Request 19: 0.007890s
+Request 20: 0.009057s
+Request 21: 0.007932s
+Request 22: 0.011557s
+Request 23: 0.006818s
+Request 24: 0.008447s
+Request 25: 0.007004s
+Request 26: 0.005947s
+Request 27: 0.009489s
+Request 28: 0.005888s
+Request 29: 0.014685s
+Request 30: 0.010897s

@@ -1,0 +1,7 @@
+Old predictor: breast-cancer-classifier-predictor-67c48976ff-mc88b
+pod "breast-cancer-classifier-predictor-67c48976ff-mc88b" deleted from kserve namespace
+Replacement predictor: breast-cancer-classifier-predictor-67c48976ff-tszpl
+pod/breast-cancer-classifier-predictor-67c48976ff-tszpl condition met
+Cold-start duration: 13.842 seconds
+Old pod: breast-cancer-classifier-predictor-67c48976ff-mc88b
+New pod: breast-cancer-classifier-predictor-67c48976ff-tszpl

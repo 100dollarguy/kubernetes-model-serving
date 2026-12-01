@@ -1,0 +1,10 @@
+proxy_location: EveryNode
+
+http_options:
+  host: 0.0.0.0
+  port: 8000
+
+applications:
+  - name: breast-cancer-classifier
+    route_prefix: /
+    import_path: serve_app:deployment

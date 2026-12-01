@@ -1,0 +1,33 @@
+KServe inference benchmark
+Timestamp: 2026-12-01T06:41:34+05:30
+
+Request 1: 0.238773s
+Request 2: 0.006804s
+Request 3: 0.005652s
+Request 4: 0.005007s
+Request 5: 0.005566s
+Request 6: 0.005648s
+Request 7: 0.021218s
+Request 8: 0.005744s
+Request 9: 0.005640s
+Request 10: 0.005435s
+Request 11: 0.006084s
+Request 12: 0.006019s
+Request 13: 0.006102s
+Request 14: 0.005625s
+Request 15: 0.007985s
+Request 16: 0.005484s
+Request 17: 0.005327s
+Request 18: 0.007187s
+Request 19: 0.005026s
+Request 20: 0.017744s
+Request 21: 0.009521s
+Request 22: 0.012108s
+Request 23: 0.009095s
+Request 24: 0.009267s
+Request 25: 0.009020s
+Request 26: 0.008688s
+Request 27: 0.008395s
+Request 28: 0.010503s
+Request 29: 0.006980s
+Request 30: 0.008088s

@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+*.log
+.pytest_cache/
+.mypy_cache/
+.bentoml/
+models/*.joblib
+models/*.pkl
+
+# Python generated files
+**/__pycache__/
+*.py[cod]
+
+# Build and runtime artifacts
+dist/
+build/
+*.egg-info/

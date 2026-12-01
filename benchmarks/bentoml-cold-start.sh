@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+NAMESPACE="bentoml"
+DEPLOYMENT="breast-cancer-bentoml"
+
+POD=$(kubectl get pods -n "$NAMESPACE" \
+  -l app="$DEPLOYMENT" \
+  -o jsonpath='{.items[0].metadata.name}')
+
+echo "BentoML pod replacement benchmark"
+echo "Old pod: $POD"
+echo "Start: $(date)"
+
+START=$(date +%s)
+kubectl delete pod "$POD" -n "$NAMESPACE"
+
+while true; do
+  NEW_POD=$(kubectl get pods -n "$NAMESPACE" \
+    -l app="$DEPLOYMENT" \
+    -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+
+  if [ -n "$NEW_POD" ]; then
+    READY=$(kubectl get pod "$NEW_POD" -n "$NAMESPACE" \
+      -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null || true)
+
+    if [ "$READY" = "true" ]; then
+      END=$(date +%s)
+      ELAPSED=$((END - START))
+
+      echo "Replacement pod: $NEW_POD"
+      echo "Replacement time: ${ELAPSED}s"
+
+      {
+        echo "BentoML pod replacement benchmark"
+        echo "Date: $(date)"
+        echo "Old pod: $POD"
+        echo "New pod: $NEW_POD"
+        echo "Replacement time: ${ELAPSED}s"
+        echo "Image: cached"
+      } | tee benchmarks/results/bentoml-cold-start.txt
+
+      exit 0
+    fi
+  fi
+
+  sleep 1
+done

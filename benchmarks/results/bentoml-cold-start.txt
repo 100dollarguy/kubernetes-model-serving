@@ -1,0 +1,6 @@
+BentoML pod replacement benchmark
+Date: Tue Dec  1 07:56:10 IST 2026
+Old pod: breast-cancer-bentoml-7cc97dbdf7-b2g9q
+New pod: breast-cancer-bentoml-7cc97dbdf7-664r2
+Replacement time: 14s
+Image: cached

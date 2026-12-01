@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: breast-cancer-bentoml
+  namespace: bentoml
+  labels:
+    app: breast-cancer-bentoml
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: breast-cancer-bentoml
+  template:
+    metadata:
+      labels:
+        app: breast-cancer-bentoml
+    spec:
+      containers:
+        - name: bentoml
+          image: breast-cancer-bentoml:v3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 10
