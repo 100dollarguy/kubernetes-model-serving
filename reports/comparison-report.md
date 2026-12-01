@@ -230,32 +230,32 @@ measurements.
   Capability        KServe            Ray Serve         BentoML
   ----------------- ----------------- ----------------- -----------------
   Kubernetes        Tested            Tested through    Tested
-  deployment                          KubeRay           
+  deployment                          KubeRay
 
   Model inference   Tested            Tested            Tested
 
   Common            Tested            Tested            Tested
-  input/output                                          
-  contract                                              
+  input/output
+  contract
 
   Sequential        Tested            Tested            Tested
-  latency benchmark                                     
+  latency benchmark
 
   Pod replacement   Tested            Tested            Tested
-  measurement                                           
+  measurement
 
   Autoscaling with  Not validated     Not validated     Not validated
-  live metrics                                          
+  live metrics
 
   Scale-to-zero     Not tested        Not tested        Not tested
 
   GPU sharing /     Not tested        Not tested        Not tested
-  NVIDIA MIG                                            
+  NVIDIA MIG
 
   Canary deployment Not tested        Not tested        Not tested
 
   A/B traffic       Not tested        Not tested        Not tested
-  splitting                                             
+  splitting
   -----------------------------------------------------------------------
 
 ### Autoscaling
@@ -361,3 +361,563 @@ A more complete production-oriented evaluation should include:
 
 The project therefore provides a functional comparative deployment and
 baseline benchmark, with clearly documented areas that remain untested.
+
+## 11. Production Model-Serving Research
+
+This section compares the production capabilities requested in the
+internship brief. It distinguishes documented framework capabilities
+from features experimentally validated in this project. The local
+experiment did not test autoscaling, scale-to-zero, GPU/MIG, canary
+traffic, or A/B traffic splitting.
+
+### 11.1 Autoscaling and Scale-to-Zero
+
+Autoscaling adjusts the number of serving replicas in response to
+workload demand. Scale-to-zero is a special case in which the serving
+workload is reduced to zero replicas during idle periods and started
+again when a request arrives.
+
+  -----------------------------------------------------------------------
+  Framework               Autoscaling approach    Scale-to-zero
+                                                  considerations
+  ----------------------- ----------------------- -----------------------
+  KServe                  Uses Kubernetes serving KServe's
+                          resources and an        serverless/Knative
+                          autoscaler. Depending   deployment mode
+                          on deployment mode, it  supports scale-to-zero
+                          can use                 when configured with a
+                          request/concurrency     zero minimum replica
+                          metrics or other        count. Standard mode
+                          supported metrics.      does not provide the
+                          Standard mode can use   same Knative
+                          Kubernetes scaling      request-driven
+                          mechanisms, while       scale-to-zero behaviour
+                          serverless mode         by default.
+                          integrates with
+                          Knative.
+
+  Ray Serve               Has a Serve-level       Serve deployment
+                          autoscaler that adjusts autoscaling supports
+                          deployment replicas     `min_replicas: 0` in
+                          using ongoing-request   its autoscaling
+                          and queue demand.       configuration. This is
+                          KubeRay can separately  distinct from scaling
+                          adjust Ray worker Pods  the Ray cluster's
+                          based on Ray resource   worker Pods and from
+                          demand.                 scaling the Kubernetes
+                                                  nodes themselves.
+
+  BentoML                 BentoML's serving       BentoCloud documents
+                          platform supports       scale-to-zero by
+                          concurrency-based       setting the minimum
+                          scaling. Kubernetes     replica count to zero
+                          deployments can also    and waking the service
+                          use Kubernetes-native   on incoming requests.
+                          autoscaling when        This managed-platform
+                          suitable metrics and    capability should not
+                          resource requests are   be assumed to exist
+                          configured.             automatically in a
+                                                  self-managed Kubernetes
+                                                  Deployment.
+  -----------------------------------------------------------------------
+
+**Operational trade-offs**
+
+-   Scale-to-zero can reduce idle compute cost, especially for
+    infrequently used models.
+-   The first request after an idle period may incur startup, model
+    loading, image availability, and readiness delays.
+-   Keeping a minimum replica avoids most wake-up latency but consumes
+    resources while idle.
+-   Autoscaling is only reliable when metrics, requests/limits,
+    readiness probes, and capacity planning are correctly configured.
+-   Replica scaling and cluster-node scaling are separate control loops.
+    Adding replicas does not guarantee that the Kubernetes cluster has
+    enough CPU, memory, or GPU capacity.
+
+**What this project validated:** KServe had an HPA configured with an
+80% CPU target, but the Metrics API returned unknown CPU values. Ray
+Serve ran with one Serve replica and zero worker replicas; dynamic
+scaling was not tested. BentoML ran with one Kubernetes replica and no
+scaling test. No scale-to-zero test was performed.
+
+### 11.2 GPU Sharing and NVIDIA MIG
+
+GPU scheduling is important for inference workloads whose model
+execution benefits from GPU acceleration. Kubernetes exposes GPUs
+through device plugins, commonly using resources such as
+`nvidia.com/gpu`. A serving framework can request GPU resources, but the
+Kubernetes node must have a compatible GPU, driver, container runtime
+configuration, and device plugin.
+
+**GPU sharing** means allowing multiple workloads to use the same
+physical GPU. Depending on the platform and mechanism, this may be
+achieved through time-slicing, fractional logical resource allocation,
+or hardware partitioning. A fractional scheduler reservation does not
+itself guarantee memory isolation or hardware-level partitioning.
+
+**NVIDIA Multi-Instance GPU (MIG)** partitions supported NVIDIA GPUs
+into hardware-isolated GPU instances. Kubernetes can expose configured
+MIG instances as schedulable resources through the NVIDIA device plugin
+and its MIG strategy. MIG availability depends on the specific GPU model
+and configuration.
+
+  -----------------------------------------------------------------------
+  Framework               GPU resource            MIG / sharing notes
+                          integration
+  ----------------------- ----------------------- -----------------------
+  KServe                  Predictor containers    MIG resources can be
+                          can request GPU         exposed by
+                          resources through       Kubernetes/NVIDIA
+                          Kubernetes resource     device-plugin
+                          requests and limits.    configuration and
+                          The actual runtime and  requested as
+                          image must support the  schedulable resources
+                          selected GPU backend.   where supported. KServe
+                                                  does not create MIG
+                                                  partitions; the GPU and
+                                                  node configuration must
+                                                  provide them.
+
+  Ray Serve               Each Serve replica can  Fractional Ray
+                          reserve GPU resources   reservations are
+                          using                   scheduler accounting,
+                          `ray_actor_options`,    not equivalent to MIG
+                          including `num_gpus`.   hardware isolation. MIG
+                          Ray supports fractional devices can be
+                          logical GPU             represented to the Ray
+                          reservations, such as   cluster as available
+                          `0.5`, to schedule      GPU resources when
+                          multiple replicas       Kubernetes exposes them
+                          against one GPU's       correctly.
+                          logical capacity.
+
+  BentoML                 BentoML services can    Actual sharing and MIG
+                          declare GPU resource    partitioning are
+                          requirements. On        determined by the GPU
+                          Kubernetes, the         platform, device
+                          container and pod must  plugin, and deployment
+                          receive the             configuration. BentoML
+                          corresponding GPU       service configuration
+                          resources and use a     alone does not
+                          compatible ML runtime.  partition a physical
+                                                  GPU.
+  -----------------------------------------------------------------------
+
+**Operational trade-offs**
+
+-   GPU requests should be explicit and consistent with the model
+    runtime's actual device usage.
+-   GPU utilization, memory pressure, and model concurrency must be
+    monitored; allocating a GPU does not guarantee efficient
+    utilization.
+-   MIG can provide hardware-level partitioning and stronger isolation
+    between workloads, but reduces the flexibility of the available
+    partition sizes and requires supported hardware.
+-   Time-slicing or fractional logical allocation can improve
+    utilization for small models, but does not provide the same memory
+    and fault isolation as MIG.
+-   A production comparison should measure throughput, tail latency, GPU
+    memory, utilization, and isolation under concurrent workloads.
+
+**What this project validated:** None of the three deployments used an
+NVIDIA GPU. The host was an Apple Silicon Mac, so GPU sharing and MIG
+were not experimentally evaluated.
+
+### 11.3 Cold-Start Behaviour
+
+A cold start is the time required for a serving system to become able to
+handle inference after it has been inactive or newly created. It can
+include several different stages:
+
+1.  Scheduling the workload.
+2.  Pulling the container image, if it is not cached.
+3.  Starting the container and runtime.
+4.  Loading model artifacts and initializing dependencies.
+5.  Passing readiness checks.
+6.  Successfully completing the first inference request.
+
+These stages should not be conflated. Pod readiness is not necessarily
+the same as end-to-end inference readiness.
+
+  -----------------------------------------------------------------------
+  Framework               Main sources of startup Relevant considerations
+                          delay
+  ----------------------- ----------------------- -----------------------
+  KServe                  Kubernetes scheduling,  Model caching, image
+                          model storage access,   caching, storage
+                          predictor container     latency, runtime
+                          startup, runtime        choice, and minimum
+                          initialization, and     replicas influence
+                          model loading. In       startup behaviour.
+                          serverless mode,
+                          scale-from-zero adds
+                          activation and
+                          routing/wake-up
+                          overhead.
+
+  Ray Serve               Ray cluster/head        Distinguish Serve
+                          availability, worker    replica startup from
+                          scheduling, replica     KubeRay worker-node
+                          actor creation,         startup. Keeping a warm
+                          application             replica or warm cluster
+                          initialization, and     reduces activation
+                          model loading. If the   delay but consumes
+                          Ray cluster itself must resources.
+                          grow, worker Pod
+                          provisioning adds
+                          another stage.
+
+  BentoML                 Kubernetes Pod          Image size, dependency
+                          scheduling, image       footprint, model
+                          availability, Bento     loading strategy,
+                          service process         readiness
+                          startup, dependency     configuration, and
+                          initialization, and     minimum replicas
+                          model loading. Managed  influence startup time.
+                          scale-to-zero adds
+                          queueing and service
+                          wake-up behaviour.
+  -----------------------------------------------------------------------
+
+**Measurements from this project**
+
+  Framework      Recorded time What was measured
+  ----------- ---------------- ----------------------------------------------
+  KServe        13.842 seconds Replacement predictor Pod became Ready
+  Ray Serve         39 seconds Replacement Ray head Pod became Ready
+  BentoML           14 seconds Replacement BentoML serving Pod became Ready
+
+All images were already cached locally. The measurements do not include
+a fresh image pull. The Ray measurement is for the Ray head Pod, while
+the other measurements are for serving Pods.
+
+**Interpretation:** These are cached-image Pod replacement-to-readiness
+measurements. They are not scale-to-zero measurements, do not include
+the full first-inference path, and are not strictly equivalent across
+frameworks. The project did not measure time from an idle scale-to-zero
+state through to a successful prediction.
+
+### 11.4 Canary Deployment
+
+A canary deployment releases a new model version to a small portion of
+production traffic while the existing version continues serving the
+majority. Operators compare error rates, latency, and model-specific
+quality signals before increasing the new version's traffic share or
+rolling back.
+
+  -----------------------------------------------------------------------
+  Framework               Documented approach     Important limitation /
+                                                  dependency
+  ----------------------- ----------------------- -----------------------
+  KServe                  Supports canary rollout KServe's documented
+                          and traffic percentage  serverless canary
+                          configuration for       rollout depends on
+                          supported deployment    serverless deployment
+                          modes. The new revision mode and its
+                          can receive a           networking/Knative
+                          controlled percentage   components. Support
+                          while the previous      differs by deployment
+                          healthy revision serves mode and release.
+                          the remainder.
+
+  Ray Serve               Supports multiple       Traffic-splitting logic
+                          deployments and         and experiment analysis
+                          application routing     need to be designed and
+                          patterns. A/B or canary operated by the
+                          routing can be          application or routing
+                          implemented in an       layer; do not assume a
+                          ingress/router layer,   single built-in
+                          for example by          percentage-based
+                          selecting a deployment  rollout feature
+                          based on a stable user  identical to KServe's.
+                          key or experiment
+                          assignment.
+
+  BentoML                 BentoCloud documents    The cited canary
+                          canary deployments with workflow is a
+                          percentage-based        BentoCloud managed
+                          traffic distribution    deployment feature. It
+                          and routing by random   should not be
+                          selection or stable     represented as a
+                          header/query values.    feature demonstrated by
+                                                  this project's plain
+                                                  Kubernetes Deployment
+                                                  and Service manifests.
+  -----------------------------------------------------------------------
+
+**Recommended canary process**
+
+1.  Deploy the new model version alongside the stable version.
+2.  Validate health and schema compatibility before routing production
+    traffic.
+3.  Send a small percentage (for example, 5--10%) to the candidate
+    version.
+4.  Compare error rate, latency, resource use, and relevant
+    model-quality indicators.
+5.  Increase traffic in controlled steps if results are acceptable.
+6.  Roll back to the stable version if the candidate fails its release
+    criteria.
+
+**What this project validated:** No second model version or canary
+traffic split was deployed. Canary behaviour is covered here as research
+only.
+
+### 11.5 A/B Testing
+
+A/B testing compares two or more model versions using traffic assigned
+to distinct variants. The purpose is to determine whether one version
+performs better against defined evaluation criteria. Unlike a canary
+rollout, which primarily reduces deployment risk, an A/B test is an
+experiment intended to compare outcomes.
+
+  -----------------------------------------------------------------------
+  Framework               How A/B testing can be  Considerations
+                          implemented
+  ----------------------- ----------------------- -----------------------
+  KServe                  Deploy separate model   Use stable assignment,
+                          versions or predictors  preserve experiment
+                          and route requests      identifiers, log
+                          through supported       model/version served,
+                          traffic-management      and analyze outcomes.
+                          facilities or an
+                          external gateway.
+                          KServe's canary traffic
+                          split can provide
+                          controlled exposure,
+                          but a traffic split
+                          alone is not a complete
+                          statistical A/B
+                          experiment.
+
+  Ray Serve               Implement a             Ensure assignment
+                          router/ingress          remains stable for the
+                          deployment that assigns experiment unit and
+                          requests to separate    collect per-variant
+                          model deployments, for  metrics.
+                          example by hashing a
+                          user or request
+                          identifier.
+
+  BentoML                 Deploy multiple         Distinguish managed
+                          service/model versions  BentoCloud traffic
+                          and use a routing layer routing from a
+                          or BentoCloud's         self-managed Kubernetes
+                          documented              setup.
+                          version-routing options
+                          to assign traffic.
+  -----------------------------------------------------------------------
+
+**A/B testing requirements**
+
+-   Define the hypothesis and primary success metric before starting.
+-   Assign users or requests consistently to variants to avoid
+    contamination.
+-   Log the experiment ID, assigned variant, model version, timestamp,
+    and outcome.
+-   Compare quality and operational metrics, not only request latency.
+-   Use an adequate sample size and account for statistical uncertainty.
+-   Keep a rollback path if a variant causes reliability or safety
+    regressions.
+
+**Canary versus A/B:** Canary release is primarily a progressive
+delivery and risk-control technique. A/B testing is an experimental
+design for comparing outcomes. A canary traffic split may be used to
+expose a candidate model, but it does not by itself establish a valid
+A/B test.
+
+**What this project validated:** No A/B experiment, variant assignment,
+or per-variant outcome analysis was performed.
+
+### 11.6 Payload and Response Schemas
+
+A model-serving API contract defines the request fields, data types,
+tensor shape, response fields, and error behaviour. A consistent
+contract makes clients portable across serving systems and prevents
+silent incompatibilities.
+
+This project used the same custom JSON contract for all three
+implementations:
+
+**Request**
+
+``` json
+{
+  "instances": [
+    [17.99, 10.38, 122.8, 1001, 0.1184, 0.2776, 0.3001, 0.1471, 0.2419, 0.07871, 1.095, 0.9053, 8.589, 153.4, 0.006399, 0.04904, 0.05373, 0.01587, 0.03003, 0.006193, 25.38, 17.33, 184.6, 2019, 0.1622, 0.6656, 0.7119, 0.2654, 0.4601, 0.1189]
+  ]
+}
+```
+
+**Response**
+
+``` json
+{
+  "predictions": [0]
+}
+```
+
+The request contains one instance with 30 numeric features. The response
+contains one predicted class. The project verified HTTP 200 and the
+expected response for this test input.
+
+  -----------------------------------------------------------------------
+  Framework               API/schema approach     Project implementation
+  ----------------------- ----------------------- -----------------------
+  KServe                  Provides versioned      The deployed
+                          inference protocol      scikit-learn runtime
+                          options, including the  was exercised using the
+                          KServe V1               project's `instances`
+                          `instances`/`inputs`    request and prediction
+                          style and the           response.
+                          standardized V2 tensor
+                          protocol.
+
+  Ray Serve               Exposes HTTP endpoints  The custom Serve
+                          through Serve;          application exposed the
+                          applications can use    common prediction route
+                          raw Starlette requests  and accepted the shared
+                          or FastAPI integration  JSON body.
+                          for typed validation
+                          and generated API
+                          schemas.
+
+  BentoML                 Service APIs declare    The custom BentoML
+                          input/output types      service exposed the
+                          using Python types,     common prediction route
+                          Pydantic types, and     and accepted the shared
+                          other supported IO      JSON body.
+                          types; validation is
+                          performed against the
+                          declared schema.
+  -----------------------------------------------------------------------
+
+**Important compatibility note:** A common payload implemented by these
+three applications does not mean all three are using the same native
+protocol internally. KServe's V2 protocol uses a tensor-oriented
+`inputs` structure with fields such as `name`, `shape`, `datatype`, and
+`data`. The project's tested `instances`/`predictions` structure is the
+common application contract used for this comparison.
+
+**Recommended production schema practices**
+
+-   Validate that each input instance contains exactly 30 numeric
+    values.
+-   Reject missing, extra, non-numeric, or malformed features with a
+    clear client error.
+-   Document feature order and preprocessing expectations.
+-   Return a stable response structure and meaningful HTTP error
+    responses.
+-   Version the API contract when making incompatible changes.
+-   Include model/version identifiers in production logs and, where
+    appropriate, responses.
+
+## 12. Research Comparison Summary
+
+  ----------------------------------------------------------------------------
+  Topic             KServe               Ray Serve         BentoML
+  ----------------- -------------------- ----------------- -------------------
+  Autoscaling       Kubernetes/KServe    Serve replica     BentoCloud
+                    autoscaling;         autoscaling;      autoscaling;
+                    mode-dependent       KubeRay worker    Kubernetes-native
+                    metrics and          Pod autoscaling   autoscaling can be
+                    controllers          is a separate     configured for
+                                         layer             self-managed
+                                                           deployments
+
+  Scale-to-zero     Supported in         Serve supports    Documented in
+                    serverless/Knative   zero minimum      BentoCloud with
+                    configuration with   replicas; cluster minimum replicas
+                    minimum replicas set and worker        set to zero
+                    to zero              lifecycle must
+                                         also be
+                                         considered
+
+  GPU allocation    Kubernetes GPU       Per-replica GPU   Service GPU
+                    resource requests    reservations      resource
+                    and compatible       through Ray actor declarations and
+                    runtime              options;          Kubernetes GPU
+                                         fractional        allocation
+                                         logical
+                                         reservations
+                                         supported
+
+  NVIDIA MIG        Relies on            Can schedule      Relies on
+                    NVIDIA/Kubernetes    resources exposed Kubernetes/NVIDIA
+                    device-plugin        to Ray by         device-plugin
+                    exposure of MIG      Kubernetes;       configuration;
+                    resources            fractional GPU    BentoML does not
+                                         reservation is    create MIG
+                                         not MIG           partitions
+
+  Canary            Built-in canary      Implement through BentoCloud managed
+                    rollout in supported application       canary traffic
+                    deployment modes     routing / ingress routing
+                                         logic
+
+  A/B testing       Can be assembled     Custom router can Multiple versions
+                    with versioned       assign traffic to and routing;
+                    predictors and       model deployments experiment design
+                    traffic routing;                       and analysis remain
+                    experiment analysis                    necessary
+                    is external
+
+  API schema        KServe V1/V2         HTTP/Starlette or Typed service IO
+                    protocols and        FastAPI-based     with
+                    runtime-specific     application       Python/Pydantic
+                    APIs                 schemas           schemas
+  ----------------------------------------------------------------------------
+
+This table describes documented capabilities and integration patterns,
+not a feature test performed in this project. Exact availability depends
+on framework version, deployment mode, Kubernetes configuration, and
+whether a managed product is being used.
+
+## 13. References
+
+The following official documentation was consulted for the research
+comparison. Documentation pages may describe newer releases than the
+versions used in this local experiment; version-specific behaviour
+should be checked before applying configurations to a production
+cluster.
+
+### KServe
+
+-   [KServe deployment modes and installation
+    requirements](https://kserve.github.io/website/docs/developer-guide)
+-   [KServe autoscaling with Knative Pod
+    Autoscaler](https://kserve.github.io/website/docs/model-serving/predictive-inference/autoscaling/kpa-autoscaler)
+-   [KServe canary rollout
+    strategy](https://kserve.github.io/website/docs/model-serving/predictive-inference/rollout-strategies/canary)
+-   [KServe control-plane API
+    reference](https://kserve.github.io/website/docs/reference/crd-api)
+-   [KServe V1 inference
+    protocol](https://kserve.github.io/website/docs/concepts/architecture/data-plane/v1-protocol)
+-   [KServe V2 inference
+    protocol](https://kserve.github.io/website/docs/concepts/architecture/data-plane/v2-protocol)
+-   [KServe GPU and multi-GPU inference
+    documentation](https://kserve.github.io/website/docs/next/model-serving/generative-inference/multi-node)
+
+### Ray Serve / KubeRay
+
+-   [Ray Serve
+    autoscaling](https://docs.ray.io/en/latest/serve/autoscaling-guide.html)
+-   [KubeRay
+    autoscaling](https://docs.ray.io/en/latest/cluster/kubernetes/user-guides/configuring-autoscaling.html)
+-   [Ray Serve resource allocation and GPU
+    reservations](https://docs.ray.io/en/latest/serve/resource-allocation.html)
+-   [Ray Serve HTTP and FastAPI
+    integration](https://docs.ray.io/en/latest/serve/http-guide.html)
+-   [Ray Serve production deployment on
+    Kubernetes](https://docs.ray.io/en/latest/serve/production-guide/kubernetes.html)
+
+### BentoML
+
+-   [BentoML input and output
+    types](https://docs.bentoml.com/en/latest/build-with-bentoml/iotypes.html)
+-   [BentoML GPU
+    inference](https://docs.bentoml.com/en/latest/build-with-bentoml/gpu-inference.html)
+-   [BentoCloud autoscaling and
+    scale-to-zero](https://docs.bentoml.com/en/bentocloud/scale-with-bentocloud/scaling/autoscaling.html)
+-   [BentoCloud canary
+    deployments](https://docs.bentoml.com/en/latest/scale-with-bentocloud/deployment/canary-deployments.html)
