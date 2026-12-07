@@ -27,6 +27,9 @@ jobs:
         with:
           dockerfile: bentoml/app/Dockerfile
 
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
       - name: Install Kubeval
         run: |
           curl -fsSL \
