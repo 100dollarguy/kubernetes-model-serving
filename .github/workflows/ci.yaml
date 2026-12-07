@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint root Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+
+      - name: Lint Ray Serve Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ray-serve/app/Dockerfile
+
+      - name: Lint BentoML Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: bentoml/app/Dockerfile
+
+      - name: Install Kubeval
+        run: |
+          curl -fsSL \
+            https://github.com/instrumenta/kubeval/releases/download/v0.16.1/kubeval-linux-amd64.tar.gz \
+            -o /tmp/kubeval.tar.gz
+          tar -xzf /tmp/kubeval.tar.gz -C /tmp kubeval
+          sudo install /tmp/kubeval /usr/local/bin/kubeval
+
+      - name: Render and validate Kubernetes manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for dir in \
+            kserve/manifests \
+            ray-serve/manifests \
+            bentoml/manifests
+          do
+            echo "Validating ${dir}"
+            kubectl kustomize "${dir}" |
+              kubeval --strict --ignore-missing-schemas
+          done
