@@ -3,8 +3,14 @@
 set -euo pipefail
 
 NAMESPACE="ray-serve"
+CLUSTER=$(kubectl get rayservice breast-cancer-ray -n "$NAMESPACE" \
+  -o jsonpath='{.status.activeServiceStatus.rayClusterName}')
+if [ -z "$CLUSTER" ]; then
+  echo "Could not determine the active Ray cluster" >&2
+  exit 1
+fi
 POD=$(kubectl get pods -n "$NAMESPACE" \
-  -l ray.io/cluster=breast-cancer-ray-87m49,ray.io/node-type=head \
+  -l ray.io/cluster=${CLUSTER},ray.io/node-type=head \
   -o jsonpath='{.items[0].metadata.name}')
 
 echo "Ray Serve cold-start replacement benchmark"
@@ -17,7 +23,7 @@ kubectl delete pod "$POD" -n "$NAMESPACE"
 
 while true; do
   NEW_POD=$(kubectl get pods -n "$NAMESPACE" \
-    -l ray.io/cluster=breast-cancer-ray-87m49,ray.io/node-type=head \
+    -l ray.io/cluster=${CLUSTER},ray.io/node-type=head \
     -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
 
   if [ -n "$NEW_POD" ]; then

@@ -1,6 +1,6 @@
 Ray Serve pod replacement benchmark
-Date: Tue Dec  1 07:35:48 IST 2026
-Old pod: breast-cancer-ray-87m49-head-fbpgm
-New pod: breast-cancer-ray-87m49-head-vj5fl
-Replacement time: 39s
+Date: Mon Dec  7 09:21:26 IST 2026
+Old pod: breast-cancer-ray-j9475-head-vj57r
+New pod: breast-cancer-ray-j9475-head-crbc7
+Replacement time: 87s
 Image: cached

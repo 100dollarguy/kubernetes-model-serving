@@ -298,7 +298,7 @@ Warm-request results, excluding the first request:
   Framework     Replacement time Measured component
   ----------- ------------------ ---------------------
   KServe          13.842 seconds Predictor pod
-  Ray Serve           39 seconds Ray head pod
+  Ray Serve           87 seconds Ray head pod
   BentoML             14 seconds BentoML serving pod
 
 The Ray measurement is for the Ray head pod, while KServe and BentoML
