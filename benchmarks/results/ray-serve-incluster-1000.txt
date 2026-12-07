@@ -1,0 +1,17 @@
+Framework: Ray Serve
+Requests: 1000 sequential
+Route: In-cluster Kubernetes service
+URL: http://breast-cancer-ray-serve-svc:8000/v1/models/breast-cancer-classifier:predict
+Successful requests: 1000
+Non-200 responses: 0
+Mean: 4.266 ms
+Median: 2.947 ms
+P95: 6.062 ms
+P99: 18.812 ms
+Min: 2.293 ms
+Max: 601.860 ms
+
+Comparison note: The in-cluster mean was about 3.5x lower than the separately
+measured port-forwarded run. This is indicative of access-path overhead, not
+an isolated measurement of port-forwarding overhead; runs were not simultaneous
+and may differ in other conditions.
