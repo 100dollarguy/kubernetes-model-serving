@@ -316,6 +316,7 @@ The following capabilities were not demonstrated in this environment:
     Knative.
 -   **GPU sharing and NVIDIA MIG:** Not tested; the local Apple Silicon
     environment did not provide an NVIDIA GPU.
+-   **Architecture:** Benchmarks were run on an ARM64 Apple Silicon host. Results may differ on x86_64 production hardware and should not be treated as directly comparable.
 -   **Canary deployment:** Not tested.
 -   **A/B traffic splitting:** Not tested.
 -   **Concurrent or sustained load:** Not tested; inference benchmarks
