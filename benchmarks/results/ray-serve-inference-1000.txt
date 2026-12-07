@@ -1,0 +1,11 @@
+Framework: ray-serve
+Timestamp: 2026-12-07T07:38:51+05:30
+Requests: 1000 sequential
+URL: http://localhost:8001/v1/models/breast-cancer-classifier:predict
+Successful requests: 1000
+Mean: 15.035 ms
+Median: 9.422 ms
+P95: 33.363 ms
+P99: 101.023 ms
+Min: 6.687 ms
+Max: 519.741 ms

@@ -1,0 +1,11 @@
+Framework: kserve
+Timestamp: 2026-12-07T07:28:28+05:30
+Requests: 1000 sequential
+URL: http://localhost:8080/v1/models/breast-cancer-classifier:predict
+Successful requests: 1000
+Mean: 11.492 ms
+Median: 8.713 ms
+P95: 27.855 ms
+P99: 60.913 ms
+Min: 4.036 ms
+Max: 213.992 ms

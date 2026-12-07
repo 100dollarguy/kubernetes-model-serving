@@ -1,0 +1,11 @@
+Framework: bentoml
+Timestamp: 2026-12-07T07:47:23+05:30
+Requests: 1000 sequential
+URL: http://localhost:8002/v1/models/breast-cancer-classifier:predict
+Successful requests: 1000
+Mean: 11.445 ms
+Median: 8.488 ms
+P95: 27.360 ms
+P99: 60.532 ms
+Min: 4.729 ms
+Max: 319.800 ms
