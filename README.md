@@ -305,12 +305,27 @@ The Ray measurement is for the Ray head pod, while KServe and BentoML
 measurements are for their serving pods. These are not strictly
 equivalent measurements.
 
+## Steady-state Resource Usage
+
+Post-load snapshot from the single-node local cluster, after KServe HPA
+returned to 1 predictor replica:
+
+| Component | CPU | Memory |
+| --- | ---: | ---: |
+| Node | 548m (6%) | 3142Mi (78%) |
+| KServe predictor | 12m | 190Mi |
+| KServe controller | 20m | 103Mi |
+
+These are point-in-time measurements, not sustained resource averages.
+
 ## Evaluation Limitations
 
 The following capabilities were not demonstrated in this environment:
 
--   **Autoscaling:** KServe HPA was created, but CPU metrics were
-    unavailable because the Metrics API was not available. Ray Serve
+-   **Autoscaling:** KServe HPA was validated with CPU metrics and scaled
+    from 1 to 3 desired replicas under load. The third pod could not be
+    scheduled because of insufficient node memory. The configured maximum
+    was reduced to 2, and both predictor replicas became ready. Ray Serve
     dynamic scaling and BentoML HPA scaling were not validated.
 -   **Scale-to-zero:** Not tested. KServe used Standard mode without
     Knative.
@@ -319,8 +334,9 @@ The following capabilities were not demonstrated in this environment:
 -   **Architecture:** Benchmarks were run on an ARM64 Apple Silicon host. Results may differ on x86_64 production hardware and should not be treated as directly comparable.
 -   **Canary deployment:** Not tested.
 -   **A/B traffic splitting:** Not tested.
--   **Concurrent or sustained load:** Not tested; inference benchmarks
-    were sequential.
+-   **Concurrent performance benchmarking:** Not tested; the inference
+    benchmarks were sequential. Concurrent load was used only to validate
+    KServe HPA behavior, not to compare serving performance.
 -   **Production cluster behavior:** Not tested; the environment was a
     single-node local cluster.
 
