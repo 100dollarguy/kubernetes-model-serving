@@ -293,6 +293,23 @@ Warm-request results, excluding the first request:
   Ray Serve         10.94          8.49      33.66
   BentoML            8.47          7.89      14.69
 
+### 1,000-request sequential inference
+
+Each run completed 1,000 sequential requests. Ray Serve results are
+reported separately for the port-forwarded and in-cluster service routes.
+
+| Framework / route | Mean (ms) | Median (ms) | P95 (ms) | P99 (ms) | N |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| KServe | 11.492 | 8.713 | 27.855 | 60.913 | 1000 |
+| Ray Serve — port-forwarded | 15.035 | 9.422 | 33.363 | 101.023 | 1000 |
+| Ray Serve — in-cluster | 4.266 | 2.947 | 6.062 | 18.812 | 1000 |
+| BentoML | 11.445 | 8.488 | 27.360 | 60.532 | 1000 |
+
+The in-cluster Ray Serve run had a lower mean latency than the
+port-forwarded run. This indicates access-path overhead, but does not
+isolate port-forwarding overhead: the runs were not simultaneous and
+may differ in other conditions.
+
 ### Cached-image pod replacement
 
   Framework     Replacement time Measured component
@@ -304,6 +321,18 @@ Warm-request results, excluding the first request:
 The Ray measurement is for the Ray head pod, while KServe and BentoML
 measurements are for their serving pods. These are not strictly
 equivalent measurements.
+
+The replacement scripts measure Kubernetes pod readiness, not the time until
+the service successfully handles a prediction. Because the images were cached,
+these results do not include image-pull time. The interval between pod readiness
+and successful prediction recovery was not measured, so these timings should
+not be interpreted as end-to-end cold-start latency.
+
+For Ray Serve, a separate configuration update triggered a Serve replica
+replacement: the previous actor became `DEAD`, a new actor became `ALIVE`,
+and the deployment returned to `HEALTHY` with one running replica. A prediction
+succeeded afterward. The elapsed replacement time was not captured, so this
+is a functional validation, not a timed benchmark.
 
 ## Steady-state Resource Usage
 
