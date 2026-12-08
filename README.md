@@ -328,11 +328,13 @@ these results do not include image-pull time. The interval between pod readiness
 and successful prediction recovery was not measured, so these timings should
 not be interpreted as end-to-end cold-start latency.
 
-For Ray Serve, a separate configuration update triggered a Serve replica
-replacement: the previous actor became `DEAD`, a new actor became `ALIVE`,
-and the deployment returned to `HEALTHY` with one running replica. A prediction
-succeeded afterward. The elapsed replacement time was not captured, so this
-is a functional validation, not a timed benchmark.
+For Ray Serve, a configuration update triggered a Serve replica replacement.
+The measured interval from applying the update until a new replica became
+`ALIVE` and a prediction succeeded was **8.55 seconds**. This includes the
+configuration update and prediction recovery; it is not an isolated replica
+startup duration. The original configuration was restored, and service health
+and prediction success were verified afterward. This is separate from the
+Ray head-pod readiness measurement above.
 
 ## Steady-state Resource Usage
 
